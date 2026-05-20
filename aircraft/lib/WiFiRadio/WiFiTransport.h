@@ -21,6 +21,7 @@
 #include <WiFiUdp.h>
 #include "ITransport.h"
 #include "wifi_config.h"
+#include <esp_wifi.h>
 
 class WiFiTransport final : public ITransport {
 public:
@@ -78,6 +79,9 @@ public:
 
     bool sendTelemetry(TelemetryPacket &pkt) override {
         if (!ready_) return false;
+        /* Don't send if no ground station is associated — avoids a flood of
+           ERR_MEM (error 12) from lwIP when the ARP table has no entry yet. */
+        if (WiFi.softAPgetStationNum() == 0) return false;
         pkt.hdr.magic   = LORA_MAGIC;
         pkt.hdr.version = LORA_PROTOCOL_VERSION;
         pkt.hdr.type    = PKT_TELEMETRY;
