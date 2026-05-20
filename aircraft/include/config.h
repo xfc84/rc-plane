@@ -1,0 +1,99 @@
+/**
+ * @file config.h
+ * @brief All tunable parameters in one place + feature flag defaults.
+ *
+ *  Feature flags can be overridden via build_flags in platformio.ini.
+ *  Defaults here are what you get if you compile without any -D overrides.
+ */
+#ifndef CONFIG_H
+#define CONFIG_H
+
+/* ──────────── FEATURE FLAGS (defaults) ──────────── */
+/* These can be overridden by platformio.ini build_flags. */
+
+#ifndef FEATURE_BATTERY
+#define FEATURE_BATTERY     0   /* Battery voltage monitor */
+#endif
+
+#ifndef FEATURE_STATUS_LED
+#define FEATURE_STATUS_LED  1   /* Onboard alive-indicator LED */
+#endif
+
+/**
+ * FEATURE_WIFI — compile in the WiFiTransport driver.
+ *
+ *  0 → LoRa only.  WiFiTransport code not compiled; smaller binary.
+ *  1 → Both transports compiled.  Active medium selected at runtime
+ *      by the physical switch on PIN_TRANSPORT_SEL (see pins.h).
+ *
+ * When FEATURE_WIFI=1 the system boots on the medium the switch
+ * is pointing at.  Flipping the switch mid-flight triggers a
+ * graceful handover via TransportManager.
+ */
+#ifndef FEATURE_WIFI
+#define FEATURE_WIFI        0
+#endif
+
+/* ──────────── LOOP RATES ──────────── */
+#define FAST_LOOP_HZ        200
+#define FAST_LOOP_US        (1000000UL / FAST_LOOP_HZ)
+#define COMM_LOOP_HZ        20000  //20
+#define COMM_LOOP_MS        (1000UL / COMM_LOOP_HZ)
+#define SLOW_LOOP_MS        500 //500
+
+/* ──────────── SAFETY TIMING ──────────── */
+#define FAILSAFE_TIMEOUT_MS 1000
+#define ARM_MIN_THROTTLE_MS 200
+
+/* ──────────── ESC PWM ──────────── */
+#define ESC_PWM_MIN_US      1000
+#define ESC_PWM_MAX_US      2000
+#define ESC_PWM_FREQ_HZ     50
+
+/* ──────────── SERVO PWM ──────────── */
+#define SERVO_PWM_MIN_US    1000
+#define SERVO_PWM_MAX_US    2000
+#define SERVO_PWM_CENTER_US 1500
+#define SERVO_PWM_FREQ_HZ   50
+
+/* ──────────── STICK → SETPOINT LIMITS ──────────── */
+#define MAX_ROLL_ANGLE_DEG    45.0f
+#define MAX_PITCH_ANGLE_DEG   30.0f
+#define MAX_ROLL_RATE_DPS    180.0f
+#define MAX_PITCH_RATE_DPS   180.0f
+#define MAX_YAW_RATE_DPS      90.0f
+
+/* ──────────── PID GAINS ──────────── */
+#define PID_ROLL_KP         2.5f
+#define PID_ROLL_KI         0.05f
+#define PID_ROLL_KD         0.08f
+#define PID_ROLL_OUT_MAX  500.0f
+
+#define PID_PITCH_KP        2.5f
+#define PID_PITCH_KI        0.05f
+#define PID_PITCH_KD        0.08f
+#define PID_PITCH_OUT_MAX 500.0f
+
+#define PID_YAW_KP          2.0f
+#define PID_YAW_KI          0.02f
+#define PID_YAW_KD          0.0f
+#define PID_YAW_OUT_MAX   500.0f
+
+/* ──────────── IMU FILTERING ──────────── */
+#define COMP_FILTER_ALPHA   0.98f
+
+/* ──────────── LORA RADIO ──────────── */
+#define LORA_FREQ_HZ        868E6
+#define LORA_TX_POWER_DBM   17
+#define LORA_SPREADING      7
+#define LORA_BANDWIDTH      250E3
+#define LORA_CODING_RATE    5
+#define LORA_SYNC_WORD      0xA5
+
+/* ──────────── BATTERY (only used if FEATURE_BATTERY=1) ──────────── */
+#define BATT_CELL_COUNT     3
+#define BATT_DIVIDER_RATIO  4.0f
+#define BATT_LOW_VOLT       (3.5f * BATT_CELL_COUNT)
+#define BATT_CRIT_VOLT      (3.3f * BATT_CELL_COUNT)
+
+#endif /* CONFIG_H */

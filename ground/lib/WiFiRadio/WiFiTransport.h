@@ -1,0 +1,150 @@
+/**
+ * @file WiFiTransport.h
+ * @brief WiFi/UDP ITransport — Ground station side (Station).
+ *
+ *  Connects to the aircraft's AP (WIFI_SSID / WIFI_PASSWORD).
+ *  Requests a static IP of WIFI_GND_IP so the aircraft always
+ *  knows where to send telemetry without DHCP guesswork.
+ *
+ *  Commands go to WIFI_AP_IP:WIFI_CMD_PORT (aircraft).
+ *  Telemetry arrives on WIFI_TEL_PORT (we listen here).
+ */
+#ifndef WIFI_TRANSPORT_H
+#define WIFI_TRANSPORT_H
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WiFiUdp.h>
+#include "ITransport.h"
+#include "wifi_config.h"
+
+class WiFiTransport final : public ITransport {
+public:
+    WiFiTransport()
+        : ready_(false), tx_seq_(0),
+          rx_count_(0), crc_errors_(0),
+          last_rssi_(-127) {}
+
+    /* ── ITransport ── */
+
+    bool begin() override {
+        Serial.println(F("[wifi-gnd] Connecting to aircraft AP..."));
+
+        IPAddress gndIP, apIP, subnet, gw;
+        gndIP.fromString(WIFI_GND_IP);
+        apIP.fromString(WIFI_AP_IP);
+        subnet.fromString(WIFI_SUBNET);
+        gw = apIP;   /* gateway = aircraft */
+
+        WiFi.mode(WIFI_STA);
+        /* Request static IP so aircraft knows our address. */
+        WiFi.config(gndIP, gw, subnet);
+        WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+
+        uint32_t deadline = millis() + WIFI_CONNECT_TIMEOUT_MS;
+        while (WiFi.status() != WL_CONNECTED && millis() < deadline) {
+            delay(200);
+            Serial.print('.');
+        }
+        Serial.println();
+
+        if (WiFi.status() != WL_CONNECTED) {
+            Serial.println(F("[wifi-gnd] Connection timed out"));
+            WiFi.disconnect(true);
+            WiFi.mode(WIFI_OFF);
+            return false;
+        }
+
+        Serial.printf("[wifi-gnd] Connected  IP=%s  RSSI=%d dBm\n",
+                      WiFi.localIP().toString().c_str(),
+                      WiFi.RSSI());
+
+        /* Bind telemetry receive socket. */
+        if (!udp_.begin(WIFI_TEL_PORT)) {
+            Serial.println(F("[wifi-gnd] UDP bind failed"));
+            WiFi.disconnect(true);
+            return false;
+        }
+
+        apIP_  = apIP;
+        ready_ = true;
+        return true;
+    }
+
+    void end() override {
+        udp_.stop();
+        WiFi.disconnect(true);
+        WiFi.mode(WIFI_OFF);
+        ready_ = false;
+        Serial.println(F("[wifi-gnd] WiFi stopped"));
+    }
+
+    bool            ready()  const override { return ready_; }
+    TransportMedium medium() const override { return TransportMedium::WIFI; }
+
+    /* ── Ground side ── */
+
+    bool sendCommand(CommandPacket &pkt) override {
+        if (!ready_) return false;
+        pkt.hdr.magic   = LORA_MAGIC;
+        pkt.hdr.version = LORA_PROTOCOL_VERSION;
+        pkt.hdr.type    = PKT_COMMAND;
+        pkt.hdr.seq     = tx_seq_++;
+        lora_set_crc(&pkt, sizeof(pkt));
+
+        udp_.beginPacket(apIP_, WIFI_CMD_PORT);
+        udp_.write(reinterpret_cast<const uint8_t*>(&pkt), sizeof(pkt));
+        return udp_.endPacket() == 1;
+    }
+
+    bool tryReceiveTelemetry(TelemetryPacket &out) override {
+        if (!ready_) return false;
+        int sz = udp_.parsePacket();
+        if (sz <= 0) return false;
+        if (sz != static_cast<int>(sizeof(TelemetryPacket))) {
+            udp_.flush();
+            return false;
+        }
+        udp_.read(reinterpret_cast<uint8_t*>(&out), sizeof(out));
+
+        /* Update RSSI from underlying WiFi connection. */
+        last_rssi_ = WiFi.RSSI();
+
+        return validateTelemetry(out);
+    }
+
+    /* Aircraft-side stubs (unused on ground). */
+    bool sendTelemetry(TelemetryPacket &)         override { return false; }
+    bool tryReceiveCommand(CommandPacket &)        override { return false; }
+
+    /* ── Stats ── */
+    int      lastRssi()  const override { return last_rssi_;  }
+    uint32_t rxCount()   const override { return rx_count_;   }
+    uint32_t crcErrors() const override { return crc_errors_; }
+
+private:
+    WiFiUDP   udp_;
+    IPAddress apIP_;
+    bool      ready_;
+    uint8_t   tx_seq_;
+    uint32_t  rx_count_;
+    uint32_t  crc_errors_;
+    int       last_rssi_;
+
+    bool validateTelemetry(TelemetryPacket &pkt) {
+        if (pkt.hdr.magic   != LORA_MAGIC            ||
+            pkt.hdr.version != LORA_PROTOCOL_VERSION  ||
+            pkt.hdr.type    != PKT_TELEMETRY) {
+            crc_errors_++;
+            return false;
+        }
+        if (!lora_check_crc(&pkt, sizeof(pkt))) {
+            crc_errors_++;
+            return false;
+        }
+        rx_count_++;
+        return true;
+    }
+};
+
+#endif /* WIFI_TRANSPORT_H */
