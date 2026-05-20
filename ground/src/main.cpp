@@ -216,7 +216,8 @@ static void inputTask(void *) {
 
             portENTER_CRITICAL(&s_mux);
             if (s_armed) {
-                s_armed = 0;
+                s_armed        = 0;
+                s_throttle_pct = 0;   /* always cut throttle on disarm */
                 if (s_mode != MODE_FAILSAFE) s_mode = MODE_DISARMED;
                 print_disarmed = true;
             } else if (can_arm()) {

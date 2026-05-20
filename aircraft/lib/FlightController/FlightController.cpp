@@ -119,6 +119,7 @@ void FlightController::tick(float dt) {
 
         esc_.cut();
         servos_.neutral();
+        state_.throttle_pct = 0;
 
         static uint8_t lastMode = 255;
         if (lastMode != mode) {

@@ -23,7 +23,7 @@ public:
     WiFiTransport()
         : ready_(false), tx_seq_(0),
           rx_count_(0), crc_errors_(0),
-          last_rssi_(-127) {}
+          last_rssi_(-127), last_reconnect_ms_(0) {}
 
     /* ── ITransport ── */
 
@@ -85,7 +85,7 @@ public:
     /* ── Ground side ── */
 
     bool sendCommand(CommandPacket &pkt) override {
-        if (!ready_) return false;
+        if (!ensureReady()) return false;
         pkt.hdr.magic   = LORA_MAGIC;
         pkt.hdr.version = LORA_PROTOCOL_VERSION;
         pkt.hdr.type    = PKT_COMMAND;
@@ -98,7 +98,7 @@ public:
     }
 
     bool tryReceiveTelemetry(TelemetryPacket &out) override {
-        if (!ready_) return false;
+        if (!ensureReady()) return false;
         int sz = udp_.parsePacket();
         if (sz <= 0) return false;
         if (sz != static_cast<int>(sizeof(TelemetryPacket))) {
@@ -130,6 +130,37 @@ private:
     uint32_t  rx_count_;
     uint32_t  crc_errors_;
     int       last_rssi_;
+    uint32_t  last_reconnect_ms_;
+
+    /**
+     * Called before every send/receive.
+     * Returns true if WiFi is up and the UDP socket is bound.
+     * Silently triggers a reconnect attempt every WIFI_RECONNECT_INTERVAL_MS
+     * when the link is down — no blocking, no manual intervention needed.
+     */
+    bool ensureReady() {
+        if (WiFi.status() == WL_CONNECTED) {
+            if (!ready_) {
+                /* Just (re)connected — rebind the telemetry UDP socket. */
+                udp_.stop();
+                ready_ = udp_.begin(WIFI_TEL_PORT);
+                if (ready_) Serial.println(F("[wifi-gnd] Link up"));
+            }
+            return ready_;
+        }
+
+        /* Not connected. */
+        if (ready_) {
+            ready_ = false;
+            Serial.println(F("[wifi-gnd] Link lost — retrying..."));
+        }
+        uint32_t now = millis();
+        if (now - last_reconnect_ms_ >= WIFI_RECONNECT_INTERVAL_MS) {
+            last_reconnect_ms_ = now;
+            WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+        }
+        return false;
+    }
 
     bool validateTelemetry(TelemetryPacket &pkt) {
         if (pkt.hdr.magic   != LORA_MAGIC            ||

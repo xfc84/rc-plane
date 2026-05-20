@@ -46,7 +46,11 @@
 
 /* ── Timeouts ──────────────────────────────────────── */
 #ifndef WIFI_CONNECT_TIMEOUT_MS
-#  define WIFI_CONNECT_TIMEOUT_MS  8000   /* STA connect attempt before giving up */
+#  define WIFI_CONNECT_TIMEOUT_MS  8000   /* STA initial connect timeout */
+#endif
+
+#ifndef WIFI_RECONNECT_INTERVAL_MS
+#  define WIFI_RECONNECT_INTERVAL_MS  3000  /* retry interval after link loss */
 #endif
 
 #endif /* WIFI_CONFIG_H */

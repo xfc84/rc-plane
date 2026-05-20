@@ -37,8 +37,8 @@
 /* ──────────── LOOP RATES ──────────── */
 #define FAST_LOOP_HZ        200
 #define FAST_LOOP_US        (1000000UL / FAST_LOOP_HZ)
-#define COMM_LOOP_HZ        20000  //20
-#define COMM_LOOP_MS        (1000UL / COMM_LOOP_HZ)
+#define COMM_LOOP_HZ        20
+#define COMM_LOOP_MS        (1000UL / COMM_LOOP_HZ)   /* 50 ms → 20 Hz TX */
 #define SLOW_LOOP_MS        500 //500
 
 /* ──────────── SAFETY TIMING ──────────── */
