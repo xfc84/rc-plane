@@ -79,13 +79,9 @@ public:
 
     bool sendTelemetry(TelemetryPacket &pkt) override {
         if (!ready_) return false;
-        /* Don't send until:
-         *   1. at least one STA is associated (softAPgetStationNum > 0), AND
-         *   2. we've received at least one valid command (rx_count_ > 0).
-         * Condition 2 is the important one: ARP for 192.168.4.2 is only
-         * populated once the ground's first UDP packet has arrived.
-         * Sending before that causes the ERR_MEM / error-12 flood. */
-        if (WiFi.softAPgetStationNum() == 0 || rx_count_ == 0) return false;
+        /* Don't send if no ground station is associated — avoids a flood of
+           ERR_MEM (error 12) from lwIP when the ARP table has no entry yet. */
+        if (WiFi.softAPgetStationNum() == 0) return false;
         pkt.hdr.magic   = LORA_MAGIC;
         pkt.hdr.version = LORA_PROTOCOL_VERSION;
         pkt.hdr.type    = PKT_TELEMETRY;
