@@ -115,7 +115,7 @@
 #define SERVO_REVERSE_ELEV    1   /* elevator mounted reversed — flip to allow down movement */
 #endif
 #ifndef SERVO_REVERSE_RUD
-#define SERVO_REVERSE_RUD     0
+#define SERVO_REVERSE_RUD     1   /* rudder servo is physically reversed */
 #endif
 
 /* ──────────── STICK → SETPOINT LIMITS ──────────── */
