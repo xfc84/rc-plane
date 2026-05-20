@@ -37,6 +37,15 @@ bool FlightController::begin() {
                         PIN_SERVO_RUD,
                         4);
 
+    /* Apply per-surface trims from config.h.  neutral() is called inside
+       begin(), but trims must be set first so begin() parks at the right
+       position.  We call neutral() again here after setting them. */
+    servos_.setTrim(ServoControl::AIL_L, SERVO_TRIM_AIL_L_US);
+    servos_.setTrim(ServoControl::AIL_R, SERVO_TRIM_AIL_R_US);
+    servos_.setTrim(ServoControl::ELEV,  SERVO_TRIM_ELEV_US);
+    servos_.setTrim(ServoControl::RUD,   SERVO_TRIM_RUD_US);
+    servos_.neutral();   /* re-park at trimmed positions */
+
 #if FEATURE_BATTERY
     ok &= batt_.begin(PIN_BATT_ADC);
 #endif
@@ -156,10 +165,10 @@ void FlightController::mixAndOutput(float rollOut, float pitchOut, float yawOut)
     int16_t elev = (int16_t)mu::clamp(pitchOut * 20.0f, -500.0f, 500.0f);
     int16_t rud  = (int16_t)mu::clamp(yawOut   * 20.0f, -500.0f, 500.0f);
 
-    servos_.writeUs(ServoControl::AIL_L, 1500 + ail);
-    servos_.writeUs(ServoControl::AIL_R, 1500 - ail);
-    servos_.writeUs(ServoControl::ELEV,  1500 + elev);
-    servos_.writeUs(ServoControl::RUD,   1500 + rud);
+    servos_.writeUs(ServoControl::AIL_L, servos_.center(ServoControl::AIL_L) + ail);
+    servos_.writeUs(ServoControl::AIL_R, servos_.center(ServoControl::AIL_R) - ail);
+    servos_.writeUs(ServoControl::ELEV,  servos_.center(ServoControl::ELEV)  + elev);
+    servos_.writeUs(ServoControl::RUD,   servos_.center(ServoControl::RUD)   + rud);
 }
 
 void FlightController::slowTick() {

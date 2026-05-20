@@ -56,6 +56,38 @@
 #define SERVO_PWM_CENTER_US 1500
 #define SERVO_PWM_FREQ_HZ   50
 
+/* ──────────── SERVO TRIM (µs offset from 1500 µs center) ──────────── */
+/*
+ *  Use these to correct for mechanical misalignment — the surface that
+ *  should be neutral when the plane is off but sits a bit crooked.
+ *
+ *  How to find the right value:
+ *    1. Set all trims to 0 and power up.
+ *    2. Note how many µs the surface is off (most servo testers show this,
+ *       or count: 1° ≈ 11 µs on a standard 180° servo).
+ *    3. Enter the correction below — positive pulse moves the servo one way,
+ *       negative the other.  Flip the sign if it moves the wrong direction.
+ *
+ *  The trim is applied at rest/disarmed AND during flight, so all in-flight
+ *  deflections are relative to the trimmed neutral — the surface never
+ *  returns to bare 1500 µs regardless of power cycle.
+ *
+ *  Can be overridden per-build in platformio.ini:
+ *    build_flags = -DSERVO_TRIM_ELEV_US=45 -DSERVO_TRIM_RUD_US=-20
+ */
+#ifndef SERVO_TRIM_AIL_L_US
+#define SERVO_TRIM_AIL_L_US   0
+#endif
+#ifndef SERVO_TRIM_AIL_R_US
+#define SERVO_TRIM_AIL_R_US   0
+#endif
+#ifndef SERVO_TRIM_ELEV_US
+#define SERVO_TRIM_ELEV_US    0
+#endif
+#ifndef SERVO_TRIM_RUD_US
+#define SERVO_TRIM_RUD_US     0
+#endif
+
 /* ──────────── STICK → SETPOINT LIMITS ──────────── */
 #define MAX_ROLL_ANGLE_DEG    45.0f
 #define MAX_PITCH_ANGLE_DEG   30.0f

@@ -13,9 +13,10 @@ static constexpr uint16_t SERVO_CENTER = 1500;
 
 ServoControl::ServoControl() : initialised_(false) {
     for (int i = 0; i < NUM_SERVOS; i++) {
-        chans_[i] = 0;
-        pins_[i]  = 0;
-        us_[i]    = SERVO_CENTER;
+        chans_[i]  = 0;
+        pins_[i]   = 0;
+        us_[i]     = SERVO_CENTER;
+        trims_[i]  = 0;
     }
 }
 
@@ -55,6 +56,6 @@ void ServoControl::writeUs(Channel ch, uint16_t us) {
 
 void ServoControl::neutral() {
     for (uint8_t i = 0; i < NUM_SERVOS; i++) {
-        writeUs((Channel)i, SERVO_CENTER);
+        writeUs((Channel)i, (uint16_t)(SERVO_CENTER + trims_[i]));
     }
 }
