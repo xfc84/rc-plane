@@ -94,6 +94,30 @@
 #define SERVO_TRIM_RUD_DEG    0.0f
 #endif
 
+/* ──────────── SERVO REVERSAL ──────────── */
+/*
+ *  Set to 1 to reverse a channel — the servo will move in the opposite
+ *  direction for the same command.  Use this when a servo is physically
+ *  mounted or linked in the opposite orientation.
+ *
+ *  Reversal is applied AFTER trim, so the trim still defines the correct
+ *  neutral position; only the direction of deflection is flipped.
+ *
+ *  Example: rudder moves right on yaw-left command → set SERVO_REVERSE_RUD 1
+ */
+#ifndef SERVO_REVERSE_AIL_L
+#define SERVO_REVERSE_AIL_L   0
+#endif
+#ifndef SERVO_REVERSE_AIL_R
+#define SERVO_REVERSE_AIL_R   0
+#endif
+#ifndef SERVO_REVERSE_ELEV
+#define SERVO_REVERSE_ELEV    0
+#endif
+#ifndef SERVO_REVERSE_RUD
+#define SERVO_REVERSE_RUD     1   /* rudder mounted reversed — flip to fix yaw-left / down */
+#endif
+
 /* ──────────── STICK → SETPOINT LIMITS ──────────── */
 #define MAX_ROLL_ANGLE_DEG    45.0f
 #define MAX_PITCH_ANGLE_DEG   30.0f

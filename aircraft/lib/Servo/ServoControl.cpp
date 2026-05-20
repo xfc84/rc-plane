@@ -13,10 +13,11 @@ static constexpr uint16_t SERVO_CENTER = 1500;
 
 ServoControl::ServoControl() : initialised_(false) {
     for (int i = 0; i < NUM_SERVOS; i++) {
-        chans_[i]  = 0;
-        pins_[i]   = 0;
-        us_[i]     = SERVO_CENTER;
-        trims_[i]  = 0;
+        chans_[i]    = 0;
+        pins_[i]     = 0;
+        us_[i]       = SERVO_CENTER;
+        trims_[i]    = 0;
+        reversed_[i] = false;
     }
 }
 
@@ -44,7 +45,15 @@ bool ServoControl::begin(uint8_t pinAilL, uint8_t pinAilR,
 void ServoControl::writeUs(Channel ch, uint16_t us) {
     if (!initialised_) return;
 
-    us = mu::clamp<uint16_t>(us, SERVO_MIN_US, SERVO_MAX_US);
+    /* Reversal: reflect the pulse around the trimmed center so that a
+       deflection of +X µs becomes −X µs (and vice-versa). */
+    if (reversed_[ch]) {
+        int32_t c = (int32_t)(SERVO_CENTER + trims_[ch]);
+        us = (uint16_t)mu::clamp<int32_t>(2 * c - (int32_t)us,
+                                           SERVO_MIN_US, SERVO_MAX_US);
+    } else {
+        us = mu::clamp<uint16_t>(us, SERVO_MIN_US, SERVO_MAX_US);
+    }
 
     uint32_t duty =
         (uint32_t)((float)us * 50.0f * (LEDC_MAX + 1)) / 1000000.0f;

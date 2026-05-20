@@ -44,7 +44,13 @@ bool FlightController::begin() {
     servos_.setTrim(ServoControl::AIL_R, (int16_t)(SERVO_TRIM_AIL_R_DEG * SERVO_US_PER_DEG));
     servos_.setTrim(ServoControl::ELEV,  (int16_t)(SERVO_TRIM_ELEV_DEG  * SERVO_US_PER_DEG));
     servos_.setTrim(ServoControl::RUD,   (int16_t)(SERVO_TRIM_RUD_DEG   * SERVO_US_PER_DEG));
-    servos_.neutral();   /* re-park at trimmed positions */
+
+    servos_.setReverse(ServoControl::AIL_L, SERVO_REVERSE_AIL_L != 0);
+    servos_.setReverse(ServoControl::AIL_R, SERVO_REVERSE_AIL_R != 0);
+    servos_.setReverse(ServoControl::ELEV,  SERVO_REVERSE_ELEV  != 0);
+    servos_.setReverse(ServoControl::RUD,   SERVO_REVERSE_RUD   != 0);
+
+    servos_.neutral();   /* re-park at trimmed + reversed positions */
 
 #if FEATURE_BATTERY
     ok &= batt_.begin(PIN_BATT_ADC);
@@ -173,9 +179,13 @@ void FlightController::runStabilize(float dt) {
     t = target_;
     portEXIT_CRITICAL(&mux_);
 
-    float rollOut  = pidRoll_.update(state_.roll_deg,  t.roll_angle_deg,  dt);
-    float pitchOut = pidPitch_.update(state_.pitch_deg, t.pitch_angle_deg, dt);
-    float yawOut   = pidYaw_.update(state_.yaw_deg,    t.yaw_rate_dps,    dt);
+    /* PID::update(setpoint, measurement, dt) → error = setpoint − measurement.
+       Setpoint is the target angle/rate from the stick; measurement is the
+       current angle/rate from the IMU.  Order was previously swapped which
+       caused all surfaces to deflect in the wrong direction in stabilize mode. */
+    float rollOut  = pidRoll_.update(t.roll_angle_deg,  state_.roll_deg,       dt);
+    float pitchOut = pidPitch_.update(t.pitch_angle_deg, state_.pitch_deg,     dt);
+    float yawOut   = pidYaw_.update(t.yaw_rate_dps,     state_.yaw_rate_dps,  dt);
 
     state_.throttle_pct = t.throttle_pct;
 

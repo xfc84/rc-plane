@@ -22,6 +22,16 @@ public:
         return (uint16_t)(1500 + (ch < NUM_SERVOS ? trims_[ch] : 0));
     }
 
+    /**
+     * Reverse the direction of a channel.
+     * When reversed, a pulse X µs above center becomes X µs below center
+     * (and vice-versa).  Trim still defines the correct neutral — only
+     * the direction of deflection is flipped.
+     */
+    void setReverse(Channel ch, bool rev) {
+        if (ch < NUM_SERVOS) reversed_[ch] = rev;
+    }
+
     void writeUs(Channel ch, uint16_t us);
     void writeDeflection(Channel ch, int16_t deflection);
 
@@ -34,7 +44,8 @@ private:
     uint8_t  chans_[NUM_SERVOS];
     uint8_t  pins_[NUM_SERVOS];
     uint16_t us_[NUM_SERVOS];
-    int16_t  trims_[NUM_SERVOS];   /* µs offset from 1500 per channel */
+    int16_t  trims_[NUM_SERVOS];    /* µs offset from 1500 per channel */
+    bool     reversed_[NUM_SERVOS]; /* true → deflection direction flipped */
     bool     initialised_;
 };
 
