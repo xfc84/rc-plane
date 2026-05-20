@@ -156,8 +156,8 @@ void IMU::update(float dt) {
         Serial.println("[IMU] ERROR: NaN detected in accel angles");
     }
 
-    roll_  = fRoll_.update(gx_dps_,  accelRoll,  dt);
-    pitch_ = fPitch_.update(gy_dps_, accelPitch, dt);
+    roll_  = fRoll_.update(gx_dps_,  accelRoll,  dt) - IMU_MOUNT_ROLL_DEG;
+    pitch_ = fPitch_.update(gy_dps_, accelPitch, dt) - IMU_MOUNT_PITCH_DEG;
 
     yaw_ = mu::wrap180(yaw_ + gz_dps_ * dt);
 }

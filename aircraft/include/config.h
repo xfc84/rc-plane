@@ -82,6 +82,29 @@
 /* ──────────── IMU FILTERING ──────────── */
 #define COMP_FILTER_ALPHA   0.98f
 
+/* ──────────── IMU MOUNTING OFFSETS ──────────── */
+/*
+ *  If the IMU PCB is not perfectly level with the aircraft frame,
+ *  set these to the roll/pitch the IMU reports when the plane is
+ *  sitting flat on a level surface.  Those values will be subtracted
+ *  from every reading so that level-flight = 0° throughout the system.
+ *
+ *  How to measure:
+ *    1. Place the plane on a flat surface.
+ *    2. Boot and wait for gyro calibration to finish.
+ *    3. Read the roll/pitch from the serial telemetry.
+ *    4. Enter those values below (e.g. if it reads roll=3.2° enter 3.2f).
+ *
+ *  Positive roll  → right wing low.
+ *  Positive pitch → nose up.
+ */
+#ifndef IMU_MOUNT_ROLL_DEG
+#define IMU_MOUNT_ROLL_DEG   0.0f
+#endif
+#ifndef IMU_MOUNT_PITCH_DEG
+#define IMU_MOUNT_PITCH_DEG  0.0f
+#endif
+
 /* ──────────── LORA RADIO ──────────── */
 #define LORA_FREQ_HZ        868E6
 #define LORA_TX_POWER_DBM   17
