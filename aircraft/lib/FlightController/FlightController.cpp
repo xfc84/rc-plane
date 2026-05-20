@@ -37,13 +37,13 @@ bool FlightController::begin() {
                         PIN_SERVO_RUD,
                         4);
 
-    /* Apply per-surface trims from config.h.  neutral() is called inside
-       begin(), but trims must be set first so begin() parks at the right
-       position.  We call neutral() again here after setting them. */
-    servos_.setTrim(ServoControl::AIL_L, SERVO_TRIM_AIL_L_US);
-    servos_.setTrim(ServoControl::AIL_R, SERVO_TRIM_AIL_R_US);
-    servos_.setTrim(ServoControl::ELEV,  SERVO_TRIM_ELEV_US);
-    servos_.setTrim(ServoControl::RUD,   SERVO_TRIM_RUD_US);
+    /* Apply per-surface trims from config.h (degrees → µs conversion).
+       neutral() is called inside begin(), but trims must be set first so
+       begin() parks at the trimmed position; we call neutral() again here. */
+    servos_.setTrim(ServoControl::AIL_L, (int16_t)(SERVO_TRIM_AIL_L_DEG * SERVO_US_PER_DEG));
+    servos_.setTrim(ServoControl::AIL_R, (int16_t)(SERVO_TRIM_AIL_R_DEG * SERVO_US_PER_DEG));
+    servos_.setTrim(ServoControl::ELEV,  (int16_t)(SERVO_TRIM_ELEV_DEG  * SERVO_US_PER_DEG));
+    servos_.setTrim(ServoControl::RUD,   (int16_t)(SERVO_TRIM_RUD_DEG   * SERVO_US_PER_DEG));
     servos_.neutral();   /* re-park at trimmed positions */
 
 #if FEATURE_BATTERY

@@ -56,36 +56,42 @@
 #define SERVO_PWM_CENTER_US 1500
 #define SERVO_PWM_FREQ_HZ   50
 
-/* ──────────── SERVO TRIM (µs offset from 1500 µs center) ──────────── */
+/* ──────────── SERVO TRIM (degrees offset from neutral) ──────────── */
 /*
- *  Use these to correct for mechanical misalignment — the surface that
- *  should be neutral when the plane is off but sits a bit crooked.
+ *  Use these to correct for mechanical misalignment.
+ *  Same idea as IMU_MOUNT_ROLL_DEG / IMU_MOUNT_PITCH_DEG — enter the
+ *  angle the surface sits at when it should be perfectly neutral, and
+ *  the code corrects it automatically.
  *
- *  How to find the right value:
- *    1. Set all trims to 0 and power up.
- *    2. Note how many µs the surface is off (most servo testers show this,
- *       or count: 1° ≈ 11 µs on a standard 180° servo).
- *    3. Enter the correction below — positive pulse moves the servo one way,
- *       negative the other.  Flip the sign if it moves the wrong direction.
+ *  SERVO_US_PER_DEG converts degrees to µs for the servo signal.
+ *  11.1 µs/° is standard for a 180° servo (1000 µs travel / 90° from center).
+ *  Adjust if your servos have a different mechanical range.
  *
- *  The trim is applied at rest/disarmed AND during flight, so all in-flight
- *  deflections are relative to the trimmed neutral — the surface never
- *  returns to bare 1500 µs regardless of power cycle.
+ *  Examples:
+ *    Elevator droops 3°  → SERVO_TRIM_ELEV_DEG   3.0f
+ *    Rudder veers right 5° → SERVO_TRIM_RUD_DEG  -5.0f  (flip sign if wrong)
+ *
+ *  The trim is applied at rest/disarmed AND during flight, so all
+ *  in-flight deflections are relative to the trimmed neutral.
  *
  *  Can be overridden per-build in platformio.ini:
- *    build_flags = -DSERVO_TRIM_ELEV_US=45 -DSERVO_TRIM_RUD_US=-20
+ *    build_flags = -DSERVO_TRIM_ELEV_DEG=3.0f -DSERVO_TRIM_RUD_DEG=-5.0f
  */
-#ifndef SERVO_TRIM_AIL_L_US
-#define SERVO_TRIM_AIL_L_US   0
+#ifndef SERVO_US_PER_DEG
+#define SERVO_US_PER_DEG      11.1f
 #endif
-#ifndef SERVO_TRIM_AIL_R_US
-#define SERVO_TRIM_AIL_R_US   0
+
+#ifndef SERVO_TRIM_AIL_L_DEG
+#define SERVO_TRIM_AIL_L_DEG  0.0f
 #endif
-#ifndef SERVO_TRIM_ELEV_US
-#define SERVO_TRIM_ELEV_US    0
+#ifndef SERVO_TRIM_AIL_R_DEG
+#define SERVO_TRIM_AIL_R_DEG  0.0f
 #endif
-#ifndef SERVO_TRIM_RUD_US
-#define SERVO_TRIM_RUD_US     0
+#ifndef SERVO_TRIM_ELEV_DEG
+#define SERVO_TRIM_ELEV_DEG   0.0f
+#endif
+#ifndef SERVO_TRIM_RUD_DEG
+#define SERVO_TRIM_RUD_DEG    0.0f
 #endif
 
 /* ──────────── STICK → SETPOINT LIMITS ──────────── */
