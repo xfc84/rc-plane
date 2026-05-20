@@ -7,8 +7,9 @@
  *   Core 0 → commTask   @ ~20 Hz  (transport + telemetry)
  *
  * Transport selection:
- *   PIN_TRANSPORT_SEL LOW  → LoRa
+ *   PIN_TRANSPORT_SEL LOW  → LoRa  (only if FEATURE_LORA != 0)
  *   PIN_TRANSPORT_SEL HIGH → WiFi  (only if FEATURE_WIFI=1)
+ *   wifi_only build        → always WiFi AP, switch ignored
  *
  * The comm task talks exclusively through TransportManager.
  * FlightController is completely unaware of the transport layer.
@@ -26,7 +27,10 @@
 /* ── Transport layer ── */
 #include "ITransport.h"
 #include "TransportManager.h"
-#include "LoRaTransport.h"         /* always compiled */
+
+#if !defined(FEATURE_LORA) || FEATURE_LORA
+#  include "LoRaTransport.h"
+#endif
 
 #if FEATURE_WIFI
 #  include "WiFiTransport.h"
@@ -35,25 +39,35 @@
 /* ── Static objects ── */
 static FlightController fc;
 
+#if !defined(FEATURE_LORA) || FEATURE_LORA
 static LoRaTransport  loraTransport;
+#endif
 
 #if FEATURE_WIFI
 static WiFiTransport  wifiTransport;
+#endif
+
+/* Transport construction — three cases:
+ *   LORA + WIFI  → dual transport, physical switch selects medium
+ *   WIFI only    → both slots point to wifiTransport, boots into WiFi
+ *   LORA only    → both slots point to loraTransport */
+#if ((!defined(FEATURE_LORA) || FEATURE_LORA)) && FEATURE_WIFI
 static TransportManager transport(
     &loraTransport,
     &wifiTransport,
     PIN_TRANSPORT_SEL
 );
+#elif FEATURE_WIFI
+static TransportManager transport(
+    &wifiTransport,
+    &wifiTransport,
+    PIN_TRANSPORT_SEL,
+    TransportMedium::WIFI
+);
 #else
-/**
- * When WiFi is compiled out we still use TransportManager so the comm
- * task code is identical in both builds.  We pass the LoRa object for
- * both slots — the switch pin is never checked because WiFi can't be
- * selected anyway, but TransportManager remains a clean single call site.
- */
 static TransportManager transport(
     &loraTransport,
-    &loraTransport,         /* dummy — WiFi slot unused */
+    &loraTransport,
     PIN_TRANSPORT_SEL
 );
 #endif
@@ -154,8 +168,15 @@ void setup() {
 #if FEATURE_STATUS_LED
     Serial.println(F("[boot] FEATURE_STATUS_LED = ON"));
 #endif
-#if FEATURE_WIFI
-    Serial.println(F("[boot] FEATURE_WIFI       = ON"));
+#if !defined(FEATURE_LORA) || FEATURE_LORA
+    Serial.println(F("[boot] FEATURE_LORA       = ON"));
+#else
+    Serial.println(F("[boot] FEATURE_LORA       = OFF"));
+#endif
+#if FEATURE_WIFI && ((!defined(FEATURE_LORA) || FEATURE_LORA))
+    Serial.println(F("[boot] FEATURE_WIFI       = ON (dual transport)"));
+#elif FEATURE_WIFI
+    Serial.println(F("[boot] FEATURE_WIFI       = ON (WiFi only)"));
 #else
     Serial.println(F("[boot] FEATURE_WIFI       = OFF (LoRa only)"));
 #endif

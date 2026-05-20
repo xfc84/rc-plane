@@ -31,7 +31,10 @@
 /* ── Transport layer ── */
 #include "ITransport.h"
 #include "TransportManager.h"
-#include "LoRaTransport.h"
+
+#if !defined(FEATURE_LORA) || FEATURE_LORA
+#  include "LoRaTransport.h"
+#endif
 
 #if FEATURE_WIFI
 #  include "WiFiTransport.h"
@@ -42,14 +45,30 @@
 #endif
 
 /* ───────── Transport objects ───────── */
+#if !defined(FEATURE_LORA) || FEATURE_LORA
 static LoRaTransport loraTransport;
+#endif
 
 #if FEATURE_WIFI
 static WiFiTransport  wifiTransport;
+#endif
+
+/* Transport construction — three cases:
+ *   LORA + WIFI  → dual transport, physical switch selects medium
+ *   WIFI only    → both slots point to wifiTransport, boots into WiFi
+ *   LORA only    → both slots point to loraTransport */
+#if ((!defined(FEATURE_LORA) || FEATURE_LORA)) && FEATURE_WIFI
 static TransportManager transport(
     &loraTransport,
     &wifiTransport,
     PIN_TRANSPORT_SEL
+);
+#elif FEATURE_WIFI
+static TransportManager transport(
+    &wifiTransport,
+    &wifiTransport,
+    PIN_TRANSPORT_SEL,
+    TransportMedium::WIFI
 );
 #else
 static TransportManager transport(
@@ -320,8 +339,15 @@ void setup() {
 #if FEATURE_BATTERY
     Serial.println(F("[boot] FEATURE_BATTERY    = ON"));
 #endif
-#if FEATURE_WIFI
-    Serial.println(F("[boot] FEATURE_WIFI       = ON"));
+#if !defined(FEATURE_LORA) || FEATURE_LORA
+    Serial.println(F("[boot] FEATURE_LORA       = ON"));
+#else
+    Serial.println(F("[boot] FEATURE_LORA       = OFF"));
+#endif
+#if FEATURE_WIFI && ((!defined(FEATURE_LORA) || FEATURE_LORA))
+    Serial.println(F("[boot] FEATURE_WIFI       = ON (dual transport)"));
+#elif FEATURE_WIFI
+    Serial.println(F("[boot] FEATURE_WIFI       = ON (WiFi only)"));
 #else
     Serial.println(F("[boot] FEATURE_WIFI       = OFF (LoRa only)"));
 #endif
