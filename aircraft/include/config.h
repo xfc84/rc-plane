@@ -112,10 +112,10 @@
 #define SERVO_REVERSE_AIL_R   0
 #endif
 #ifndef SERVO_REVERSE_ELEV
-#define SERVO_REVERSE_ELEV    0
+#define SERVO_REVERSE_ELEV    1   /* elevator mounted reversed — flip to allow down movement */
 #endif
 #ifndef SERVO_REVERSE_RUD
-#define SERVO_REVERSE_RUD     1   /* rudder mounted reversed — flip to fix yaw-left / down */
+#define SERVO_REVERSE_RUD     0
 #endif
 
 /* ──────────── STICK → SETPOINT LIMITS ──────────── */

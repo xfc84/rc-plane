@@ -27,6 +27,11 @@ public:
     void slowTick();
     const FlightState& state() const { return state_; }
 
+    /** Current pulse width (µs) being sent to a servo channel. */
+    uint16_t servoUs(ServoControl::Channel ch) const {
+        return servos_.currentUs(ch);
+    }
+
 private:
     void runManual(float dt);
     void runStabilize(float dt);

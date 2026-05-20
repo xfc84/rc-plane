@@ -111,8 +111,21 @@ static void commTask(void *) {
             digitalWrite(PIN_STATUS_LED, !digitalRead(PIN_STATUS_LED));
 #endif
 
+            /* Servo diagnostic: shows the exact µs being sent to each
+               surface so you can confirm commands are reaching hardware.
+               Roll cmd / pitch cmd / yaw cmd in the state are also shown. */
+            Serial.printf("[srv] AIL_L=%u AIL_R=%u ELEV=%u RUD=%u"
+                          "  roll=%.1f pitch=%.1f  mode=%u armed=%u\n",
+                          fc.servoUs(ServoControl::AIL_L),
+                          fc.servoUs(ServoControl::AIL_R),
+                          fc.servoUs(ServoControl::ELEV),
+                          fc.servoUs(ServoControl::RUD),
+                          fc.state().roll_deg,
+                          fc.state().pitch_deg,
+                          fc.state().mode,
+                          fc.state().armed);
+
 #if FEATURE_WIFI
-            /* Log active medium so you can see the switch work on serial. */
             Serial.printf("[comm] medium=%s rx=%lu crcErr=%lu\n",
                           transport.currentMedium() == TransportMedium::LORA
                               ? "LoRa" : "WiFi",
