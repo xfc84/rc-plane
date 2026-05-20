@@ -95,6 +95,26 @@
 #define MAX_PITCH_RATE_DPS   180.0f
 #define MAX_YAW_RATE_DPS      90.0f
 
+/* ──────────── MANUAL (DIRECT) MODE DEFLECTION ──────────── */
+/*
+ *  In manual mode the joystick maps directly to servo position with no PID.
+ *  Full stick deflection produces this many µs of throw from the trim center.
+ *  500 = full range (center ± 500 µs → 1000 µs to 2000 µs).
+ *  Reduce if you want softer throws (e.g. 300 for ~60 % travel).
+ *
+ *  Differential aileron is automatic: when the left aileron goes up by X µs
+ *  the right aileron goes down by the same X µs.
+ */
+#ifndef MANUAL_AIL_MAX_US
+#define MANUAL_AIL_MAX_US   500
+#endif
+#ifndef MANUAL_ELEV_MAX_US
+#define MANUAL_ELEV_MAX_US  500
+#endif
+#ifndef MANUAL_RUD_MAX_US
+#define MANUAL_RUD_MAX_US   500
+#endif
+
 /* ──────────── PID GAINS ──────────── */
 #define PID_ROLL_KP         2.5f
 #define PID_ROLL_KI         0.05f

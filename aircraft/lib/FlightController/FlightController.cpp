@@ -129,16 +129,40 @@ void FlightController::tick(float dt) {
     else                        runManual(dt);
 }
 
-void FlightController::runManual(float dt) {
+void FlightController::runManual(float /*dt*/) {
     FlightTarget t;
     portENTER_CRITICAL(&mux_); t = target_; portEXIT_CRITICAL(&mux_);
 
-    float rollOut  = pidRoll_.update(t.roll_rate_dps,  state_.roll_rate_dps,  dt);
-    float pitchOut = pidPitch_.update(t.pitch_rate_dps, state_.pitch_rate_dps, dt);
-    float yawOut   = pidYaw_.update(t.yaw_rate_dps,   state_.yaw_rate_dps,   dt);
+    /* Direct passthrough — no PID.
+     *
+     * The stick value is stored normalised in the rate fields:
+     *   t.roll_rate_dps  = (raw_stick / STICK_RANGE) * MAX_ROLL_RATE_DPS
+     * Dividing back by MAX_ROLL_RATE_DPS gives a ±1 normalised value,
+     * then multiply by the configured max throw to get µs deflection.
+     *
+     * Aileron differential:
+     *   Left aileron  → center + ail   (e.g. stick right → left  wing rises)
+     *   Right aileron → center − ail   (e.g. stick right → right wing drops)
+     */
+    int16_t ail  = (int16_t)mu::clamp(
+        (t.roll_rate_dps  / MAX_ROLL_RATE_DPS)  * (float)MANUAL_AIL_MAX_US,
+        -(float)MANUAL_AIL_MAX_US,  (float)MANUAL_AIL_MAX_US);
+
+    int16_t elev = (int16_t)mu::clamp(
+        (t.pitch_rate_dps / MAX_PITCH_RATE_DPS) * (float)MANUAL_ELEV_MAX_US,
+        -(float)MANUAL_ELEV_MAX_US, (float)MANUAL_ELEV_MAX_US);
+
+    int16_t rud  = (int16_t)mu::clamp(
+        (t.yaw_rate_dps   / MAX_YAW_RATE_DPS)   * (float)MANUAL_RUD_MAX_US,
+        -(float)MANUAL_RUD_MAX_US,  (float)MANUAL_RUD_MAX_US);
 
     state_.throttle_pct = t.throttle_pct;
-    mixAndOutput(rollOut, pitchOut, yawOut);
+
+    esc_.setThrottlePct(state_.throttle_pct);
+    servos_.writeUs(ServoControl::AIL_L, servos_.center(ServoControl::AIL_L) + ail);
+    servos_.writeUs(ServoControl::AIL_R, servos_.center(ServoControl::AIL_R) - ail);
+    servos_.writeUs(ServoControl::ELEV,  servos_.center(ServoControl::ELEV)  + elev);
+    servos_.writeUs(ServoControl::RUD,   servos_.center(ServoControl::RUD)   + rud);
 }
 
 void FlightController::runStabilize(float dt) {
