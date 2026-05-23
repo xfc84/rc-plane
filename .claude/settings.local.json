@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Get-ChildItem -Path \"C:\\\\Users\\\\elbir\\\\Desktop\\\\rc-plane\\\\rc-plane-v2\" -File -Recurse | Where-Object {$_.Name -match \"platformio\\\\.ini|\\\\.cpp|\\\\.h\" -and $_.DirectoryName -notmatch \"\\\\.pio|\\\\.vscode|libdeps\"} | Select-Object -ExpandProperty FullName)",
+      "Bash(xargs grep -l \"struct CommandPacket\\\\|struct TelemetryPacket\\\\|typedef.*CommandPacket\")",
+      "Bash(find /c/Users/elbir/Desktop/rc-plane -name \"LoRaRadio*\" 2>/dev/null)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)",
+      "Bash(gh pr create --title 'Add wifi_only build mode to aircraft and ground' --body ' *)"
+    ]
+  }
+}

@@ -18,6 +18,32 @@
 #define PIN_LORA_RST    14
 #define PIN_LORA_DIO0   26
 
+/* ── LCD 1602A HD44780 (4-bit mode) ───────────────────────────────────
+ *  Reuses the LoRa GPIOs, which are unpopulated in wifi_only builds.
+ *  Safe when FEATURE_LORA=0. Do NOT enable LoRa and display together.
+ *
+ *  Wiring (16-pin bare connector, no I2C backpack):
+ *    Pin 1  VSS  → GND
+ *    Pin 2  VDD  → 5 V
+ *    Pin 3  V0   → wiper of a 10 kΩ pot (ends to 5 V / GND) for contrast
+ *    Pin 4  RS   → GPIO 19
+ *    Pin 5  RW   → GND  (write-only; 3.3 V GPIOs safe)
+ *    Pin 6  E    → GPIO 18
+ *    Pin 7-10 D0-D3 → leave unconnected (4-bit mode)
+ *    Pin 11 D4   → GPIO 23
+ *    Pin 12 D5   → GPIO 26
+ *    Pin 13 D6   → GPIO 14
+ *    Pin 14 D7   → GPIO 27  (conflicts with PIN_BATT_ADC; ok when FEATURE_BATTERY=0)
+ *    Pin 15 A    → 5 V via 100 Ω  (backlight anode)
+ *    Pin 16 K    → GND           (backlight cathode)
+ * ──────────────────────────────────────────────────────────────────── */
+#define PIN_LCD_RS    19   /* was LoRa MISO */
+#define PIN_LCD_EN    18   /* was LoRa SCK  */
+#define PIN_LCD_D4    23   /* was LoRa MOSI */
+#define PIN_LCD_D5    26   /* was LoRa DIO0 */
+#define PIN_LCD_D6    14   /* was LoRa RST  */
+#define PIN_LCD_D7    27   /* was PIN_BATT_ADC; safe when FEATURE_BATTERY=0 */
+
 /* ── Joystick (ADC1) ──────────────────────────── */
 #define PIN_JOY_X       36   /* ADC1_CH0 — input-only, fine for stick */
 #define PIN_JOY_Y       39   /* ADC1_CH3 */

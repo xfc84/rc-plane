@@ -28,7 +28,7 @@ public:
     /* ── ITransport ── */
 
     bool begin() override {
-        Serial.println(F("[wifi-gnd] Connecting to aircraft AP..."));
+        Serial.println(F("[wifi-gnd] Starting WiFi — will keep searching for aircraft..."));
 
         IPAddress gndIP, apIP, subnet, gw;
         gndIP.fromString(WIFI_GND_IP);
@@ -36,11 +36,14 @@ public:
         subnet.fromString(WIFI_SUBNET);
         gw = apIP;   /* gateway = aircraft */
 
+        apIP_ = apIP;   /* store so ensureReady() can use it on any later connect */
+
         WiFi.mode(WIFI_STA);
-        /* Request static IP so aircraft knows our address. */
+        /* Request static IP so aircraft always knows our address. */
         WiFi.config(gndIP, gw, subnet);
         WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
+        /* Give it a quick first shot — but don't give up if it misses. */
         uint32_t deadline = millis() + WIFI_CONNECT_TIMEOUT_MS;
         while (WiFi.status() != WL_CONNECTED && millis() < deadline) {
             delay(200);
@@ -48,27 +51,24 @@ public:
         }
         Serial.println();
 
-        if (WiFi.status() != WL_CONNECTED) {
-            Serial.println(F("[wifi-gnd] Connection timed out"));
-            WiFi.disconnect(true);
-            WiFi.mode(WIFI_OFF);
-            return false;
+        if (WiFi.status() == WL_CONNECTED) {
+            Serial.printf("[wifi-gnd] Connected  IP=%s  RSSI=%d dBm\n",
+                          WiFi.localIP().toString().c_str(),
+                          WiFi.RSSI());
+
+            if (!udp_.begin(WIFI_TEL_PORT)) {
+                Serial.println(F("[wifi-gnd] UDP bind failed"));
+                /* WiFi stays up — ensureReady() will rebind on next call */
+                return true;
+            }
+            ready_ = true;
+        } else {
+            /* Aircraft not on air yet — WiFi stays in STA mode.
+               ensureReady() will retry every WIFI_RECONNECT_INTERVAL_MS. */
+            Serial.println(F("[wifi-gnd] Aircraft not found — retrying in background..."));
         }
 
-        Serial.printf("[wifi-gnd] Connected  IP=%s  RSSI=%d dBm\n",
-                      WiFi.localIP().toString().c_str(),
-                      WiFi.RSSI());
-
-        /* Bind telemetry receive socket. */
-        if (!udp_.begin(WIFI_TEL_PORT)) {
-            Serial.println(F("[wifi-gnd] UDP bind failed"));
-            WiFi.disconnect(true);
-            return false;
-        }
-
-        apIP_  = apIP;
-        ready_ = true;
-        return true;
+        return true;   /* hardware set up OK; connection will follow when aircraft is up */
     }
 
     void end() override {
@@ -157,6 +157,18 @@ private:
         uint32_t now = millis();
         if (now - last_reconnect_ms_ >= WIFI_RECONNECT_INTERVAL_MS) {
             last_reconnect_ms_ = now;
+            Serial.println(F("[wifi-gnd] Searching for aircraft..."));
+            /* Full reset before each attempt.
+               Calling WiFi.begin() alone after a drop often leaves the
+               ESP32 WiFi state machine stuck in WL_DISCONNECTED.
+               disconnect(false) + mode() + config() + begin() is the
+               reliable sequence for reconnection. */
+            WiFi.disconnect(false);
+            WiFi.mode(WIFI_STA);
+            IPAddress gndIP, subnet;
+            gndIP.fromString(WIFI_GND_IP);
+            subnet.fromString(WIFI_SUBNET);
+            WiFi.config(gndIP, apIP_, subnet);
             WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
         }
         return false;

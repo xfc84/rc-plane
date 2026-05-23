@@ -13,7 +13,7 @@
 #endif
 
 #ifndef FEATURE_BATTERY
-#define FEATURE_BATTERY     0   /* Ground-side battery monitor */
+#define FEATURE_BATTERY     1   /* Ground-side battery monitor */
 #endif
 
 #ifndef FEATURE_STATUS_LED
@@ -61,7 +61,7 @@
 /* ──────────── BATTERY (only if FEATURE_BATTERY=1) ──────────── */
 #define BATT_CELL_COUNT     1
 #define BATT_DIVIDER_RATIO  2.0f
-#define BATT_LOW_VOLT       3.5f
-#define BATT_CRIT_VOLT      3.3f
+#define BATT_LOW_VOLT       5.5f
+#define BATT_CRIT_VOLT      5.0f
 
 #endif /* CONFIG_H */

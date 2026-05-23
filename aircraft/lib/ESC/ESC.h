@@ -2,21 +2,19 @@
 #define ESC_H
 
 #include <Arduino.h>
+#include <ESP32Servo.h>
 
 class ESC {
 public:
     ESC();
-    bool begin(uint8_t pin, uint8_t ledcChan = 0);
-    void arm();
-    void setThrottlePct(uint8_t pct);
-    void cut();
+    bool     begin(uint8_t pin);
+    void     setThrottlePct(uint8_t pct);   /* 0–100 % */
+    void     cut();                          /* immediate 0 throttle */
     uint16_t currentUs() const { return current_us_; }
 
 private:
-    void writeUs(uint16_t us);
-    uint8_t  pin_, chan_;
+    Servo    sv_;
     uint16_t current_us_;
-    bool     initialised_;
 };
 
-#endif
+#endif /* ESC_H */

@@ -44,6 +44,10 @@
 #  include "Battery.h"
 #endif
 
+#if FEATURE_DISPLAY
+#  include <LiquidCrystal.h>
+#endif
+
 /* ───────── Transport objects ───────── */
 #if !defined(FEATURE_LORA) || FEATURE_LORA
 static LoRaTransport loraTransport;
@@ -83,6 +87,11 @@ static Joystick   joy;
 static Buttons    btns;
 #if FEATURE_BATTERY
 static Battery    batt;
+#endif
+#if FEATURE_DISPLAY
+static LiquidCrystal lcd(PIN_LCD_RS, PIN_LCD_EN,
+                          PIN_LCD_D4, PIN_LCD_D5,
+                          PIN_LCD_D6, PIN_LCD_D7);
 #endif
 
 /* ───────── Shared state ───────── */
@@ -323,6 +332,31 @@ static void slowTask(void *) {
                       joy.rollScaled(), joy.pitchScaled(), yaw,
                       throttle);
 
+#if FEATURE_DISPLAY
+        /* ── LCD 1602A update (16 × 2) ──────────────────────────────────
+         *
+         *  Row 0:  "MANUAL  ARMED   "   (mode 8 chars | arm status 8 chars)
+         *  Row 1:  "THR: 50% LINK:OK"   (throttle % right-aligned 3 digits)
+         * ──────────────────────────────────────────────────────────────── */
+        {
+            static const char* const kModeNames[] = {
+                "DISARMD", "MANUAL", "STABILIZ", "FAILSAFE"
+            };
+            const char* modeStr = (mode < 4) ? kModeNames[mode] : "UNKNOWN";
+
+            char row0[17], row1[17];
+            snprintf(row0, sizeof(row0), "%-8s%-8s",
+                     modeStr, armed ? "ARMED" : "DISARM");
+            snprintf(row1, sizeof(row1), "THR:%3u%% %-7s",
+                     throttle, s_link_ok ? "LINK:OK" : "NO LINK");
+
+            lcd.setCursor(0, 0);
+            lcd.print(row0);
+            lcd.setCursor(0, 1);
+            lcd.print(row1);
+        }
+#endif
+
         vTaskDelayUntil(&last, pdMS_TO_TICKS(TASK_SLOW_MS));
     }
 }
@@ -336,9 +370,12 @@ void setup() {
     pinMode(PIN_STATUS_LED, OUTPUT);
 #endif
 
-    Serial.println(F("[boot] ground v2 starting"));
+    Serial.println(F("[boot] ground ZZ starting"));
 #if FEATURE_BATTERY
     Serial.println(F("[boot] FEATURE_BATTERY    = ON"));
+#endif
+#if FEATURE_DISPLAY
+    Serial.println(F("[boot] FEATURE_DISPLAY    = ON (LCD 1602A)"));
 #endif
 #if !defined(FEATURE_LORA) || FEATURE_LORA
     Serial.println(F("[boot] FEATURE_LORA       = ON"));
@@ -351,6 +388,15 @@ void setup() {
     Serial.println(F("[boot] FEATURE_WIFI       = ON (WiFi only)"));
 #else
     Serial.println(F("[boot] FEATURE_WIFI       = OFF (LoRa only)"));
+#endif
+
+#if FEATURE_DISPLAY
+    lcd.begin(16, 2);
+    lcd.clear();
+    lcd.setCursor(0, 0);
+    lcd.print("  RC PLANE  v2  ");
+    lcd.setCursor(0, 1);
+    lcd.print("  BOOTING...    ");
 #endif
 
     joy.begin(PIN_JOY_X, PIN_JOY_Y);

@@ -2,6 +2,38 @@
 #include "pins.h"
 #include "MathUtils.h"
 
+/* ── helpers ──────────────────────────────────────────────────────────────
+ *
+ *  srv(center, deflection, reversed)
+ *    Returns the µs pulse to send for a given deflection from center.
+ *    reversed = true  → deflection is negated (servo horn faces wrong way).
+ *    Result is clamped to 1000–2000 µs.
+ *
+ *  Differential ailerons are implemented by the caller:
+ *    AIL_L  gets  +deflection   (positive roll = left wing up)
+ *    AIL_R  gets  -deflection   (right wing goes the other way)
+ *
+ * ────────────────────────────────────────────────────────────────────── */
+static uint16_t srv(int16_t center, int16_t defl, bool rev) {
+    int32_t us = (int32_t)center + (int32_t)(rev ? -defl : defl);
+    if (us < 1000) us = 1000;
+    if (us > 2000) us = 2000;
+    return (uint16_t)us;
+}
+
+/* Per-channel trimmed centers — compile-time constants. */
+static constexpr int16_t kAilLCtr = (int16_t)(1500 + SERVO_TRIM_AIL_L_DEG * SERVO_US_PER_DEG);
+static constexpr int16_t kAilRCtr = (int16_t)(1500 + SERVO_TRIM_AIL_R_DEG * SERVO_US_PER_DEG);
+static constexpr int16_t kElevCtr = (int16_t)(1500 + SERVO_TRIM_ELEV_DEG  * SERVO_US_PER_DEG);
+static constexpr int16_t kRudCtr  = (int16_t)(1500 + SERVO_TRIM_RUD_DEG   * SERVO_US_PER_DEG);
+
+/* Maximum throw in µs for each surface. */
+static constexpr int16_t kAilMax  = (int16_t)(SERVO_MAX_AIL_DEG  * SERVO_US_PER_DEG);
+static constexpr int16_t kElevMax = (int16_t)(SERVO_MAX_ELEV_DEG * SERVO_US_PER_DEG);
+static constexpr int16_t kRudMax  = (int16_t)(SERVO_MAX_RUD_DEG  * SERVO_US_PER_DEG);
+
+/* ── FlightController ───────────────────────────────────────────────── */
+
 FlightController::FlightController()
 : mux_(portMUX_INITIALIZER_UNLOCKED) {
 
@@ -29,28 +61,14 @@ bool FlightController::begin() {
     pidPitch_.setOutputLimit(400);
     pidYaw_.setOutputLimit(400);
 
-    ok &= esc_.begin(PIN_ESC_THROTTLE, 0);
+    ok &= esc_.begin(PIN_ESC_THROTTLE);
 
     ok &= servos_.begin(PIN_SERVO_AIL_L,
                         PIN_SERVO_AIL_R,
                         PIN_SERVO_ELEV,
-                        PIN_SERVO_RUD,
-                        4);
+                        PIN_SERVO_RUD);
 
-    /* Apply per-surface trims from config.h (degrees → µs conversion).
-       neutral() is called inside begin(), but trims must be set first so
-       begin() parks at the trimmed position; we call neutral() again here. */
-    servos_.setTrim(ServoControl::AIL_L, (int16_t)(SERVO_TRIM_AIL_L_DEG * SERVO_US_PER_DEG));
-    servos_.setTrim(ServoControl::AIL_R, (int16_t)(SERVO_TRIM_AIL_R_DEG * SERVO_US_PER_DEG));
-    servos_.setTrim(ServoControl::ELEV,  (int16_t)(SERVO_TRIM_ELEV_DEG  * SERVO_US_PER_DEG));
-    servos_.setTrim(ServoControl::RUD,   (int16_t)(SERVO_TRIM_RUD_DEG   * SERVO_US_PER_DEG));
-
-    servos_.setReverse(ServoControl::AIL_L, SERVO_REVERSE_AIL_L != 0);
-    servos_.setReverse(ServoControl::AIL_R, SERVO_REVERSE_AIL_R != 0);
-    servos_.setReverse(ServoControl::ELEV,  SERVO_REVERSE_ELEV  != 0);
-    servos_.setReverse(ServoControl::RUD,   SERVO_REVERSE_RUD   != 0);
-
-    servos_.neutral();   /* re-park at trimmed + reversed positions */
+    servos_.neutral();
 
 #if FEATURE_BATTERY
     ok &= batt_.begin(PIN_BATT_ADC);
@@ -137,56 +155,42 @@ void FlightController::tick(float dt) {
 }
 
 void FlightController::runManual(float /*dt*/) {
+
     FlightTarget t;
     portENTER_CRITICAL(&mux_); t = target_; portEXIT_CRITICAL(&mux_);
 
-    /* Direct passthrough — no PID.
-     *
-     * The stick value is stored normalised in the rate fields:
-     *   t.roll_rate_dps  = (raw_stick / STICK_RANGE) * MAX_ROLL_RATE_DPS
-     * Dividing back by MAX_ROLL_RATE_DPS gives a ±1 normalised value,
-     * then multiply by the configured max throw to get µs deflection.
-     *
-     * Aileron differential:
-     *   Left aileron  → center + ail   (e.g. stick right → left  wing rises)
-     *   Right aileron → center − ail   (e.g. stick right → right wing drops)
-     */
+    /* Normalise stick → [-1, +1] then scale to max throw in µs. */
     int16_t ail  = (int16_t)mu::clamp(
-        (t.roll_rate_dps  / MAX_ROLL_RATE_DPS)  * (float)MANUAL_AIL_MAX_US,
-        -(float)MANUAL_AIL_MAX_US,  (float)MANUAL_AIL_MAX_US);
+        (t.roll_rate_dps  / MAX_ROLL_RATE_DPS)  * (float)kAilMax,
+        (float)-kAilMax,  (float)kAilMax);
 
     int16_t elev = (int16_t)mu::clamp(
-        (t.pitch_rate_dps / MAX_PITCH_RATE_DPS) * (float)MANUAL_ELEV_MAX_US,
-        -(float)MANUAL_ELEV_MAX_US, (float)MANUAL_ELEV_MAX_US);
+        (t.pitch_rate_dps / MAX_PITCH_RATE_DPS) * (float)kElevMax,
+        (float)-kElevMax, (float)kElevMax);
 
     int16_t rud  = (int16_t)mu::clamp(
-        (t.yaw_rate_dps   / MAX_YAW_RATE_DPS)   * (float)MANUAL_RUD_MAX_US,
-        -(float)MANUAL_RUD_MAX_US,  (float)MANUAL_RUD_MAX_US);
+        (t.yaw_rate_dps   / MAX_YAW_RATE_DPS)   * (float)kRudMax,
+        (float)-kRudMax,  (float)kRudMax);
 
     state_.throttle_pct = t.throttle_pct;
-
     esc_.setThrottlePct(state_.throttle_pct);
-    servos_.writeUs(ServoControl::AIL_L, servos_.center(ServoControl::AIL_L) + ail);
-    servos_.writeUs(ServoControl::AIL_R, servos_.center(ServoControl::AIL_R) - ail);
-    servos_.writeUs(ServoControl::ELEV,  servos_.center(ServoControl::ELEV)  + elev);
-    servos_.writeUs(ServoControl::RUD,   servos_.center(ServoControl::RUD)   + rud);
+
+    /* Differential ailerons: L and R always move in opposite directions.
+     * SERVO_REVERSE_AIL_L/R flips the signal if the servo horn is backwards. */
+    servos_.writeUs(ServoControl::AIL_L, srv(kAilLCtr, +ail, SERVO_REVERSE_AIL_L));
+    servos_.writeUs(ServoControl::AIL_R, srv(kAilRCtr, -ail, SERVO_REVERSE_AIL_R));
+    servos_.writeUs(ServoControl::ELEV,  srv(kElevCtr, +elev, SERVO_REVERSE_ELEV));
+    servos_.writeUs(ServoControl::RUD,   srv(kRudCtr,  +rud,  SERVO_REVERSE_RUD));
 }
 
 void FlightController::runStabilize(float dt) {
 
     FlightTarget t;
+    portENTER_CRITICAL(&mux_); t = target_; portEXIT_CRITICAL(&mux_);
 
-    portENTER_CRITICAL(&mux_);
-    t = target_;
-    portEXIT_CRITICAL(&mux_);
-
-    /* PID::update(setpoint, measurement, dt) → error = setpoint − measurement.
-       Setpoint is the target angle/rate from the stick; measurement is the
-       current angle/rate from the IMU.  Order was previously swapped which
-       caused all surfaces to deflect in the wrong direction in stabilize mode. */
-    float rollOut  = pidRoll_.update(t.roll_angle_deg,  state_.roll_deg,       dt);
-    float pitchOut = pidPitch_.update(t.pitch_angle_deg, state_.pitch_deg,     dt);
-    float yawOut   = pidYaw_.update(t.yaw_rate_dps,     state_.yaw_rate_dps,  dt);
+    float rollOut  = pidRoll_.update(t.roll_angle_deg,  state_.roll_deg,      dt);
+    float pitchOut = pidPitch_.update(t.pitch_angle_deg, state_.pitch_deg,    dt);
+    float yawOut   = pidYaw_.update(t.yaw_rate_dps,     state_.yaw_rate_dps, dt);
 
     state_.throttle_pct = t.throttle_pct;
 
@@ -194,16 +198,17 @@ void FlightController::runStabilize(float dt) {
 }
 
 void FlightController::mixAndOutput(float rollOut, float pitchOut, float yawOut) {
+
     esc_.setThrottlePct(state_.throttle_pct);
 
-    int16_t ail  = (int16_t)mu::clamp(rollOut  * 20.0f, -500.0f, 500.0f);
-    int16_t elev = (int16_t)mu::clamp(pitchOut * 20.0f, -500.0f, 500.0f);
-    int16_t rud  = (int16_t)mu::clamp(yawOut   * 20.0f, -500.0f, 500.0f);
+    int16_t ail  = (int16_t)mu::clamp(rollOut  * 20.0f, (float)-kAilMax,  (float)kAilMax);
+    int16_t elev = (int16_t)mu::clamp(pitchOut * 20.0f, (float)-kElevMax, (float)kElevMax);
+    int16_t rud  = (int16_t)mu::clamp(yawOut   * 20.0f, (float)-kRudMax,  (float)kRudMax);
 
-    servos_.writeUs(ServoControl::AIL_L, servos_.center(ServoControl::AIL_L) + ail);
-    servos_.writeUs(ServoControl::AIL_R, servos_.center(ServoControl::AIL_R) - ail);
-    servos_.writeUs(ServoControl::ELEV,  servos_.center(ServoControl::ELEV)  + elev);
-    servos_.writeUs(ServoControl::RUD,   servos_.center(ServoControl::RUD)   + rud);
+    servos_.writeUs(ServoControl::AIL_L, srv(kAilLCtr, +ail, SERVO_REVERSE_AIL_L));
+    servos_.writeUs(ServoControl::AIL_R, srv(kAilRCtr, -ail, SERVO_REVERSE_AIL_R));
+    servos_.writeUs(ServoControl::ELEV,  srv(kElevCtr, +elev, SERVO_REVERSE_ELEV));
+    servos_.writeUs(ServoControl::RUD,   srv(kRudCtr,  +rud,  SERVO_REVERSE_RUD));
 }
 
 void FlightController::slowTick() {

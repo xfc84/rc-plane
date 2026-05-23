@@ -46,7 +46,7 @@
 #define ARM_MIN_THROTTLE_MS 200
 
 /* ──────────── ESC PWM ──────────── */
-#define ESC_PWM_MIN_US      1000
+#define ESC_PWM_MIN_US      1100
 #define ESC_PWM_MAX_US      2000
 #define ESC_PWM_FREQ_HZ     50
 
@@ -109,7 +109,7 @@
 #define SERVO_REVERSE_AIL_L   0
 #endif
 #ifndef SERVO_REVERSE_AIL_R
-#define SERVO_REVERSE_AIL_R   0
+#define SERVO_REVERSE_AIL_R   1
 #endif
 #ifndef SERVO_REVERSE_ELEV
 #define SERVO_REVERSE_ELEV    1   /* elevator mounted reversed — flip to allow down movement */
@@ -125,24 +125,29 @@
 #define MAX_PITCH_RATE_DPS   180.0f
 #define MAX_YAW_RATE_DPS      90.0f
 
-/* ──────────── MANUAL (DIRECT) MODE DEFLECTION ──────────── */
+/* ──────────── SURFACE THROW LIMITS (degrees, symmetric) ──────────── */
 /*
- *  In manual mode the joystick maps directly to servo position with no PID.
- *  Full stick deflection produces this many µs of throw from the trim center.
- *  500 = full range (center ± 500 µs → 1000 µs to 2000 µs).
- *  Reduce if you want softer throws (e.g. 300 for ~60 % travel).
+ *  Maximum deflection for each control surface, in degrees.
+ *  The code clips to ±this value symmetrically so both directions
+ *  always have exactly equal throw — no more asymmetric surfaces.
  *
- *  Differential aileron is automatic: when the left aileron goes up by X µs
- *  the right aileron goes down by the same X µs.
+ *  Set each value to the largest angle you can physically achieve in
+ *  BOTH directions from the trimmed neutral.  Start conservatively
+ *  (15°) and increase only after confirming equal travel.
+ *
+ *  Ailerons move differentially: when the left wing goes +X° the
+ *  right wing simultaneously goes −X°.  One number controls both.
+ *
+ *  This limit applies in both manual (direct) and stabilise modes.
  */
-#ifndef MANUAL_AIL_MAX_US
-#define MANUAL_AIL_MAX_US   500
+#ifndef SERVO_MAX_AIL_DEG
+#define SERVO_MAX_AIL_DEG   25.0f
 #endif
-#ifndef MANUAL_ELEV_MAX_US
-#define MANUAL_ELEV_MAX_US  500
+#ifndef SERVO_MAX_ELEV_DEG
+#define SERVO_MAX_ELEV_DEG  25.0f
 #endif
-#ifndef MANUAL_RUD_MAX_US
-#define MANUAL_RUD_MAX_US   500
+#ifndef SERVO_MAX_RUD_DEG
+#define SERVO_MAX_RUD_DEG   25.0f
 #endif
 
 /* ──────────── PID GAINS ──────────── */
